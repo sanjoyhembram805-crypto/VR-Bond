@@ -1,0 +1,344 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and local privacy preferences owned exclusively by the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name shown to the paired partner."
+        },
+        "email": {
+          "type": "string",
+          "description": "Private Google account email visible only to the owner."
+        },
+        "activeSpaceId": {
+          "type": "string",
+          "description": "ID of the user's currently active two-person private space."
+        },
+        "appLockEnabled": {
+          "type": "boolean",
+          "description": "Whether the user enabled the private 4-digit PIN lock."
+        },
+        "pinHash": {
+          "type": "string",
+          "description": "Salted SHA-256 hash of the user's 4-digit lock PIN (never plaintext)."
+        },
+        "screenshotProtection": {
+          "type": "boolean",
+          "description": "Whether FLAG_SECURE screenshot and screen-recording blocking is active."
+        },
+        "readReceiptsEnabled": {
+          "type": "boolean",
+          "description": "Whether read receipts are sent to the paired partner."
+        },
+        "hidePreviews": {
+          "type": "boolean",
+          "description": "Whether blurred previews are shown until tapped."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "appLockEnabled",
+        "screenshotProtection",
+        "readReceiptsEnabled",
+        "hidePreviews",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PairSpace": {
+      "title": "PairSpace",
+      "description": "Private two-person chat and shared gallery room with mutual photo access and auto-sync consent flags.",
+      "type": "object",
+      "properties": {
+        "spaceCode": {
+          "type": "string",
+          "description": "Normalized high-entropy uppercase invite code matching the document ID."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Creator Firebase Auth UID (immutable)."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Creator display name."
+        },
+        "partnerUid": {
+          "type": "string",
+          "description": "Joined partner UID, or empty string while waiting."
+        },
+        "partnerName": {
+          "type": "string",
+          "description": "Joined partner display name."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of 1 or 2 Firebase Auth UIDs belonging to this space."
+        },
+        "ownerPhotoAccessApproved": {
+          "type": "boolean",
+          "description": "Whether the owner approved shared photo access."
+        },
+        "partnerPhotoAccessApproved": {
+          "type": "boolean",
+          "description": "Whether the partner approved shared photo access."
+        },
+        "ownerAutoSyncEnabled": {
+          "type": "boolean",
+          "description": "Whether the owner enabled automatic photo syncing."
+        },
+        "partnerAutoSyncEnabled": {
+          "type": "boolean",
+          "description": "Whether the partner enabled automatic photo syncing."
+        },
+        "ownerAutoDeleteDays": {
+          "type": "integer",
+          "description": "Owner disappearing-message window preference in days (0 = off)."
+        },
+        "partnerAutoDeleteDays": {
+          "type": "integer",
+          "description": "Partner disappearing-message window preference in days (0 = off)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "active"],
+          "description": "Pairing lifecycle state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "spaceCode",
+        "ownerUid",
+        "ownerName",
+        "partnerUid",
+        "partnerName",
+        "memberUids",
+        "ownerPhotoAccessApproved",
+        "partnerPhotoAccessApproved",
+        "ownerAutoSyncEnabled",
+        "partnerAutoSyncEnabled",
+        "ownerAutoDeleteDays",
+        "partnerAutoDeleteDays",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Private chat message between the two space members, supporting text, compressed photo previews, and video thumbnail previews.",
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string",
+          "description": "Parent space document ID."
+        },
+        "senderUid": {
+          "type": "string",
+          "description": "Author Firebase Auth UID (immutable)."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Author display name."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized list of 1-2 authorized UIDs matching parent space."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["text", "photo", "video", "system"],
+          "description": "Message content type."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text body."
+        },
+        "mediaId": {
+          "type": "string",
+          "description": "Linked shared gallery media document ID when applicable."
+        },
+        "mediaPreviewBase64": {
+          "type": "string",
+          "description": "Compressed JPEG preview image encoded in Base64 (<= 350000 chars)."
+        },
+        "mediaDurationSec": {
+          "type": "integer",
+          "description": "Video duration in seconds when type is video."
+        },
+        "mediaCaption": {
+          "type": "string",
+          "description": "Optional caption attached to a shared photo or video."
+        },
+        "syncedToGallery": {
+          "type": "boolean",
+          "description": "Whether this media message is synced into the shared gallery."
+        },
+        "readByPartner": {
+          "type": "boolean",
+          "description": "Whether the partner has read this message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "spaceId",
+        "senderUid",
+        "senderName",
+        "memberUids",
+        "type",
+        "text",
+        "mediaId",
+        "syncedToGallery",
+        "readByPartner",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Photo or video entry in the shared two-user gallery.",
+      "type": "object",
+      "properties": {
+        "spaceId": {
+          "type": "string",
+          "description": "Parent space document ID."
+        },
+        "uploaderUid": {
+          "type": "string",
+          "description": "Uploader Firebase Auth UID (immutable)."
+        },
+        "uploaderName": {
+          "type": "string",
+          "description": "Uploader display name."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized list of 1-2 authorized UIDs matching parent space."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["photo", "video"],
+          "description": "Media kind."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display caption or filename label."
+        },
+        "previewBase64": {
+          "type": "string",
+          "description": "Compressed JPEG preview image encoded in Base64 (<= 350000 chars)."
+        },
+        "widthPx": {
+          "type": "integer",
+          "description": "Preview width in pixels."
+        },
+        "heightPx": {
+          "type": "integer",
+          "description": "Preview height in pixels."
+        },
+        "durationSec": {
+          "type": "integer",
+          "description": "Video duration in seconds (0 for photos)."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Original selected media size in bytes."
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of the original media."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "chat_sync", "auto_sync"],
+          "description": "How this item entered the shared gallery."
+        },
+        "favorite": {
+          "type": "boolean",
+          "description": "Whether the pair favorited this memory."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "spaceId",
+        "uploaderUid",
+        "uploaderName",
+        "memberUids",
+        "mediaType",
+        "title",
+        "previewBase64",
+        "widthPx",
+        "heightPx",
+        "durationSec",
+        "sizeBytes",
+        "mimeType",
+        "source",
+        "favorite",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only profile and privacy settings document."
+    },
+    "/spaces/{spaceId}": {
+      "schema": { "$ref": "#/entities/PairSpace" },
+      "description": "Two-user private space holding pairing state and mutual photo access / auto-sync consent flags."
+    },
+    "/spaces/{spaceId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Private chat messages between the paired members."
+    },
+    "/spaces/{spaceId}/gallery/{mediaId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Shared photo and video gallery items synced between the paired members."
+    }
+  }
+}

@@ -1,0 +1,361 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidMemberUids(list) {
+      return list is list &&
+             list.size() >= 1 &&
+             list.size() <= 2 &&
+             list[0] is string &&
+             list[0].size() >= 1 &&
+             list[0].size() <= 128 &&
+             (list.size() == 1 || (list[1] is string && list[1].size() >= 1 && list[1].size() <= 128 && list[1] != list[0]));
+    }
+
+    function isMemberOfSpace(spaceId) {
+      return request.auth.uid in get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberUids;
+    }
+
+    function parentSpaceMemberUids(spaceId) {
+      return get(/databases/$(database)/documents/spaces/$(spaceId)).data.memberUids;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('activeSpaceId' in data) || (data.activeSpaceId is string && data.activeSpaceId.size() <= 128)) &&
+             data.appLockEnabled is bool &&
+             (!('pinHash' in data) || (data.pinHash is string && data.pinHash.size() <= 160)) &&
+             data.screenshotProtection is bool &&
+             data.readReceiptsEnabled is bool &&
+             data.hidePreviews is bool;
+    }
+
+    function isValidAutoDeleteDays(days) {
+      return days is int && days in [0, 1, 7, 30];
+    }
+
+    function isValidSpace(data) {
+      return data.spaceCode is string && data.spaceCode.size() >= 6 && data.spaceCode.size() <= 24 &&
+             data.spaceCode.matches('^[A-Z0-9]+$') &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+             data.partnerUid is string && data.partnerUid.size() <= 128 &&
+             data.partnerName is string && data.partnerName.size() <= 60 &&
+             isValidMemberUids(data.memberUids) &&
+             data.ownerPhotoAccessApproved is bool &&
+             data.partnerPhotoAccessApproved is bool &&
+             data.ownerAutoSyncEnabled is bool &&
+             data.partnerAutoSyncEnabled is bool &&
+             isValidAutoDeleteDays(data.ownerAutoDeleteDays) &&
+             isValidAutoDeleteDays(data.partnerAutoDeleteDays) &&
+             data.status is string && data.status in ['waiting', 'active'];
+    }
+
+    function isValidMessage(data) {
+      return data.spaceId is string && isValidId(data.spaceId) &&
+             data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             isValidMemberUids(data.memberUids) &&
+             data.type is string && data.type in ['text', 'photo', 'video', 'system'] &&
+             data.text is string && data.text.size() <= 2000 &&
+             data.mediaId is string && data.mediaId.size() <= 128 &&
+             (!('mediaPreviewBase64' in data) || (data.mediaPreviewBase64 is string && data.mediaPreviewBase64.size() <= 350000)) &&
+             (!('mediaDurationSec' in data) || (data.mediaDurationSec is int && data.mediaDurationSec >= 0 && data.mediaDurationSec <= 36000)) &&
+             (!('mediaCaption' in data) || (data.mediaCaption is string && data.mediaCaption.size() <= 300)) &&
+             data.syncedToGallery is bool &&
+             data.readByPartner is bool;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.spaceId is string && isValidId(data.spaceId) &&
+             data.uploaderUid is string && data.uploaderUid.size() >= 1 && data.uploaderUid.size() <= 128 &&
+             data.uploaderName is string && data.uploaderName.size() >= 1 && data.uploaderName.size() <= 60 &&
+             isValidMemberUids(data.memberUids) &&
+             data.mediaType is string && data.mediaType in ['photo', 'video'] &&
+             data.title is string && data.title.size() <= 120 &&
+             data.previewBase64 is string && data.previewBase64.size() <= 350000 &&
+             data.widthPx is int && data.widthPx >= 0 && data.widthPx <= 10000 &&
+             data.heightPx is int && data.heightPx >= 0 && data.heightPx <= 10000 &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 36000 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 500000000 &&
+             data.mimeType is string && data.mimeType.size() <= 64 &&
+             data.source is string && data.source in ['manual', 'chat_sync', 'auto_sync'] &&
+             data.favorite is bool;
+    }
+
+    // --- /users/{userId}: Owner-only PII & privacy settings ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'appLockEnabled',
+                         'screenshotProtection', 'readReceiptsEnabled',
+                         'hidePreviews', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'activeSpaceId',
+                         'appLockEnabled', 'pinHash', 'screenshotProtection',
+                         'readReceiptsEnabled', 'hidePreviews', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'activeSpaceId', 'appLockEnabled',
+                         'pinHash', 'screenshotProtection', 'readReceiptsEnabled',
+                         'hidePreviews', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- /spaces/{spaceId}: Private two-person space ---
+    match /spaces/{spaceId} {
+      // Allow get for existing members, OR for an authenticated invitee holding the exact waiting space code
+      allow get: if isSignedIn() &&
+                    isValidId(spaceId) &&
+                    (request.auth.uid in existing().memberUids ||
+                      (existing().status == 'waiting' && existing().partnerUid == ''));
+
+      // List strictly scoped to caller's membership (client MUST use whereArrayContains("memberUids", uid))
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(spaceId) &&
+                       incoming().spaceCode == spaceId &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().partnerUid == '' &&
+                       incoming().partnerName == '' &&
+                       incoming().status == 'waiting' &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'spaceCode', 'ownerUid', 'ownerName', 'partnerUid', 'partnerName',
+                         'memberUids', 'ownerPhotoAccessApproved', 'partnerPhotoAccessApproved',
+                         'ownerAutoSyncEnabled', 'partnerAutoSyncEnabled',
+                         'ownerAutoDeleteDays', 'partnerAutoDeleteDays',
+                         'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'spaceCode', 'ownerUid', 'ownerName', 'partnerUid', 'partnerName',
+                         'memberUids', 'ownerPhotoAccessApproved', 'partnerPhotoAccessApproved',
+                         'ownerAutoSyncEnabled', 'partnerAutoSyncEnabled',
+                         'ownerAutoDeleteDays', 'partnerAutoDeleteDays',
+                         'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSpace(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(spaceId) &&
+                       isValidSpace(incoming()) &&
+                       incoming().spaceCode == existing().spaceCode &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) && (
+                         // Action 1: Partner joins waiting room atomically
+                         (existing().status == 'waiting' &&
+                          existing().partnerUid == '' &&
+                          request.auth.uid != existing().ownerUid &&
+                          incoming().partnerUid == request.auth.uid &&
+                          incoming().status == 'active' &&
+                          incoming().memberUids.size() == 2 &&
+                          incoming().memberUids[0] == existing().ownerUid &&
+                          incoming().memberUids[1] == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'partnerUid', 'partnerName', 'memberUids', 'status', 'updatedAt'
+                          ])) ||
+                         // Action 2: Owner updates their own consent/privacy settings
+                         (request.auth.uid == existing().ownerUid &&
+                          incoming().partnerUid == existing().partnerUid &&
+                          incoming().memberUids == existing().memberUids &&
+                          incoming().status == existing().status &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'ownerName', 'ownerPhotoAccessApproved', 'ownerAutoSyncEnabled',
+                            'ownerAutoDeleteDays', 'updatedAt'
+                          ])) ||
+                         // Action 3: Partner updates their own consent/privacy settings
+                         (existing().partnerUid != '' &&
+                          request.auth.uid == existing().partnerUid &&
+                          incoming().partnerUid == existing().partnerUid &&
+                          incoming().memberUids == existing().memberUids &&
+                          incoming().status == existing().status &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'partnerName', 'partnerPhotoAccessApproved', 'partnerAutoSyncEnabled',
+                            'partnerAutoDeleteDays', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(spaceId) && request.auth.uid == existing().ownerUid;
+
+      // --- /spaces/{spaceId}/messages/{messageId}: Private chat ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(spaceId) &&
+                      isValidId(messageId) &&
+                      request.auth.uid in existing().memberUids;
+
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(messageId) &&
+                         incoming().spaceId == spaceId &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().readByPartner == false &&
+                         incoming().keys().hasAll([
+                           'spaceId', 'senderUid', 'senderName', 'memberUids',
+                           'type', 'text', 'mediaId', 'syncedToGallery',
+                           'readByPartner', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'spaceId', 'senderUid', 'senderName', 'memberUids',
+                           'type', 'text', 'mediaId', 'mediaPreviewBase64',
+                           'mediaDurationSec', 'mediaCaption', 'syncedToGallery',
+                           'readByPartner', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidMessage(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isMemberOfSpace(spaceId) &&
+                         incoming().memberUids == parentSpaceMemberUids(spaceId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().spaceId == existing().spaceId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().type == existing().type &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           // Action 1: Partner marks message read
+                           (request.auth.uid != existing().senderUid &&
+                            incoming().memberUids == existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['readByPartner', 'updatedAt'])) ||
+                           // Action 2: Either member marks shared media as synced to gallery
+                           (incoming().memberUids == existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['syncedToGallery', 'updatedAt'])) ||
+                           // Action 3: Sender edits text or caption
+                           (request.auth.uid == existing().senderUid &&
+                            incoming().memberUids == existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['text', 'mediaCaption', 'syncedToGallery', 'updatedAt'])) ||
+                           // Action 4: Sender backfills memberUids after partner joins
+                           (request.auth.uid == existing().senderUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                            incoming().memberUids == parentSpaceMemberUids(spaceId))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid in existing().memberUids &&
+                         request.auth.uid == existing().senderUid;
+      }
+
+      // --- /spaces/{spaceId}/gallery/{mediaId}: Shared photo & video gallery ---
+      match /gallery/{mediaId} {
+        allow get: if isSignedIn() &&
+                      isValidId(spaceId) &&
+                      isValidId(mediaId) &&
+                      request.auth.uid in existing().memberUids;
+
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(mediaId) &&
+                         incoming().spaceId == spaceId &&
+                         incoming().uploaderUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'spaceId', 'uploaderUid', 'uploaderName', 'memberUids',
+                           'mediaType', 'title', 'previewBase64', 'widthPx', 'heightPx',
+                           'durationSec', 'sizeBytes', 'mimeType', 'source',
+                           'favorite', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'spaceId', 'uploaderUid', 'uploaderName', 'memberUids',
+                           'mediaType', 'title', 'previewBase64', 'widthPx', 'heightPx',
+                           'durationSec', 'sizeBytes', 'mimeType', 'source',
+                           'favorite', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidGalleryItem(incoming()) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isMemberOfSpace(spaceId) &&
+                         incoming().memberUids == parentSpaceMemberUids(spaceId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(mediaId) &&
+                         isValidGalleryItem(incoming()) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().spaceId == existing().spaceId &&
+                         incoming().uploaderUid == existing().uploaderUid &&
+                         incoming().mediaType == existing().mediaType &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) && (
+                           // Action 1: Either member favorites or renames gallery item
+                           (incoming().memberUids == existing().memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'favorite', 'updatedAt'])) ||
+                           // Action 2: Uploader backfills memberUids after partner joins
+                           (request.auth.uid == existing().uploaderUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                            incoming().memberUids == parentSpaceMemberUids(spaceId))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(mediaId) &&
+                         request.auth.uid in existing().memberUids &&
+                         request.auth.uid == existing().uploaderUid;
+      }
+    }
+  }
+}

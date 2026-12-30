@@ -1,0 +1,49 @@
+<resources>
+    <string name="app_name">BlueHeart</string>
+    <string name="brand_symbol">💙</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="nav_privacy">Privacy</string>
+
+    <string name="auth_title">BlueHeart</string>
+    <string name="auth_subtitle">A private space built strictly for two. Encrypted sign-in, quiet chat, shared memories, and mutual photo consent.</string>
+    <string name="auth_google_button">Continue with Google</string>
+    <string name="auth_privacy_note">No public profiles • Zero broad storage access • Two-person invite only</string>
+
+    <string name="pairing_title">Your private space for two</string>
+    <string name="pairing_subtitle">Create a new invite code to start immediately, or enter the code your partner shared.</string>
+    <string name="pairing_create_button">Create Private Space</string>
+    <string name="pairing_join_label">Partner invite code</string>
+    <string name="pairing_join_button">Join Space</string>
+
+    <string name="chat_input_placeholder">Send a private message…</string>
+    <string name="chat_empty_title">Just the two of you</string>
+    <string name="chat_empty_body">Send a note, photo, or video. Nothing leaves your private space.</string>
+    <string name="chat_attach_media">Share photo or video</string>
+    <string name="chat_send">Send message</string>
+    <string name="chat_sync_to_gallery">Save to gallery</string>
+    <string name="chat_synced">Saved</string>
+
+    <string name="gallery_title">Shared Gallery</string>
+    <string name="gallery_empty_title">No memories yet</string>
+    <string name="gallery_empty_body">Share a photo or video directly, or turn on Auto-Sync so chat media appears here together.</string>
+    <string name="gallery_add_media">Add media</string>
+    <string name="gallery_filter_all">All</string>
+    <string name="gallery_filter_photos">Photos</string>
+    <string name="gallery_filter_videos">Videos</string>
+    <string name="gallery_filter_favorites">Favorites</string>
+
+    <string name="privacy_title">Privacy &amp; Access</string>
+    <string name="privacy_mutual_heading">Mutual Photo Consent</string>
+    <string name="privacy_photo_access_title">Photo access approval</string>
+    <string name="privacy_auto_sync_title">Automatic photo syncing</string>
+    <string name="privacy_security_heading">Security Controls</string>
+    <string name="privacy_app_lock_title">4-digit PIN lock</string>
+    <string name="privacy_screenshot_title">Block screenshots</string>
+    <string name="privacy_previews_title">Blur media previews</string>
+    <string name="privacy_receipts_title">Read receipts</string>
+    <string name="privacy_sign_out">Sign out</string>
+    <string name="privacy_folder_sync_title">Auto-sync folder (optional)</string>
+    <string name="privacy_folder_sync_pick">Choose folder</string>
+    <string name="privacy_folder_sync_now">Sync now</string>
+</resources>

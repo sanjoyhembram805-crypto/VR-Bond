@@ -1,0 +1,6 @@
+{
+  "name": "BlueHeart",
+  "description": "Private two-person blue and white chat, photo and video sharing, shared gallery, mutual photo access and auto-sync approvals, and secure privacy settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
